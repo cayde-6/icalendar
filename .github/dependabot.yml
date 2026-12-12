@@ -12,6 +12,10 @@ updates:
       # otherwise newer Node APIs type-check but fail on Node 22.
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+      # TypeScript 7 has no JS compiler API yet, which tsup's .d.ts build
+      # (rollup-plugin-dts) needs. Revisit when tsup supports it.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
