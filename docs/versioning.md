@@ -47,17 +47,16 @@ The release workflow also:
 
 ## Development dependency overrides
 
-`test-exclude@8` still requests vulnerable versions of `glob` and
-`minimatch`. Scoped overrides select patched `glob@14` and `minimatch@11`
-for the coverage tool. `tsup@8` requests `esbuild@0.27`, so its override
-selects patched `esbuild@0.28`; upgrading to `tsup@9` would drop Node 20
-support. Remove these overrides when upstream supports the patched versions.
+`test-exclude@8` (used by `c8`) still requests vulnerable versions of `glob`
+and `minimatch`, and `foreground-child` requests a vulnerable `cross-spawn`.
+Overrides select patched `glob@15`, `minimatch@11.0.12+` and
+`cross-spawn@7.1+`. Remove them when upstream depends on patched versions.
 `npm run verify` and the packaged CLI smoke test validate these combinations;
 CI also runs `npm audit` on Node 24.
 
-Development uses Node 20.19+ or a current Node 22/24/26 release, as required
-by `c8@12`. The published CLI continues to support Node 20+. `c8@12` also
-avoids the older coverage runner's `yargs` loading error on Node 26.
+The published CLI supports Node 22+ (Node 20 reached end of life in April
+2026). Development uses a current Node 22/24/26 release, as required by
+`tsup@9` and `c8@12`.
 
 ## CLI compatibility promise
 
@@ -66,6 +65,7 @@ Treat these as stability-sensitive:
 - command names
 - required flags
 - JSON output keys
+- error codes
 - env variable names
 - behavior of `--help` and `--version`
 
