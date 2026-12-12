@@ -21,7 +21,7 @@
     "LICENSE"
   ],
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "scripts": {
     "test": "bash -lc 'node --import tsx --test $(find test -name \"*.test.ts\" -print)'",
@@ -57,15 +57,15 @@
   },
   "homepage": "https://github.com/cayde-6/icalendar#readme",
   "dependencies": {
-    "cac": "^6.7.14",
-    "dotenv": "^17.4.2",
-    "tsdav": "^2.2.0",
+    "cac": "^7.1.1",
+    "dotenv": "^18.0.10",
+    "tsdav": "^2.5.2",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/node": "^20.19.43",
+    "@types/node": "^22.20.8",
     "c8": "^12.0.0",
-    "tsup": "^8.5.1",
+    "tsup": "^9.0.0",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3"
   },
@@ -75,11 +75,9 @@
   },
   "overrides": {
     "test-exclude": {
-      "glob": "^14.0.3",
-      "minimatch": "^11.0.4"
+      "glob": "^15.0.3",
+      "minimatch": "^11.0.12"
     },
-    "tsup": {
-      "esbuild": "^0.28.2"
-    }
+    "cross-spawn": "^7.0.7"
   }
 }
