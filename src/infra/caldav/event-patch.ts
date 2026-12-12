@@ -162,8 +162,8 @@ const ensureVTimezone = (lines: string[], dt: IcsDateTime | undefined): string[]
   if (dt?.kind !== 'zoned') return lines
   const exists = lines.some((line) => propertyName(line) === 'TZID' && parseContentLine(line).value.trim() === dt.tzid)
   if (exists) return lines
-  const firstEvent = lines.findIndex((line) => line.toUpperCase() === 'BEGIN:VEVENT')
-  lines.splice(firstEvent >= 0 ? firstEvent : lines.length - 1, 0, ...buildVTimezone(dt.tzid, Number(dt.value.slice(0, 4))))
+  // VTIMEZONE must come before the components that reference it.
+  lines.splice(findEventRanges(lines)[0].begin, 0, ...buildVTimezone(dt.tzid, Number(dt.value.slice(0, 4))))
   return lines
 }
 

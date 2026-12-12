@@ -22,7 +22,8 @@ export const buildTimeRange = (start?: string, end?: string): TimeRange | undefi
   if (!start && !end) return undefined
 
   const endDate = end ? new Date(end) : undefined
-  const startDate = start ? new Date(start) : endDate ? addDays(endDate, -30) : new Date()
+  // Without a start, an end is always present here.
+  const startDate = start ? new Date(start) : addDays(endDate as Date, -30)
   const resolvedEndDate = endDate ?? addDays(startDate, 30)
 
   if (Number.isNaN(startDate.getTime()) || Number.isNaN(resolvedEndDate.getTime())) {

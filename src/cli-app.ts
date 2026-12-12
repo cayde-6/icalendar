@@ -10,6 +10,7 @@ import { CliError } from './shared/errors/cli-error.js'
 const packageVersion = (() => {
   try {
     return JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version as string
+  /* c8 ignore next 3 -- package.json always ships with the package */
   } catch {
     return '0.0.0'
   }

@@ -11,7 +11,7 @@ export type CaldavClient = CalendarObjectClient & {
   fetchCalendarObjects(params: { calendar: any, timeRange?: unknown, expand?: boolean, objectUrls?: string[], useMultiGet?: boolean }): Promise<any[]>
 }
 
-const describe = (error: unknown): string => {
+export const describeError = (error: unknown): string => {
   const err = error as Error & { cause?: { code?: string, message?: string } }
   const cause = err?.cause?.code ?? err?.cause?.message
   return cause ? `${err.message} (${cause})` : String(err?.message ?? error)
@@ -34,7 +34,7 @@ export const createCaldavClient = async (config: RuntimeConfig): Promise<CaldavC
     })
     return client as unknown as CaldavClient
   } catch (error) {
-    const message = describe(error)
+    const message = describeError(error)
     const hint = /invalid credentials|401|unauthor/i.test(message)
       ? ' Check CALDAV_USERNAME/CALDAV_PASSWORD (iCloud needs an app-specific password).'
       : ''

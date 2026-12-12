@@ -105,6 +105,6 @@ export const parseContentLine = (line: string): ContentLine => {
 
 /** Property name of a raw content line, upper-cased. */
 export const propertyName = (line: string): string => {
-  const match = /^[^;:]*/.exec(line)
-  return (match ? match[0] : line).toUpperCase()
+  const end = line.search(/[;:]/)
+  return (end === -1 ? line : line.slice(0, end)).toUpperCase()
 }
