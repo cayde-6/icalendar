@@ -1,21 +1,13 @@
-import { CliError } from '../../../shared/errors/cli-error.js'
 import type { CalendarGatewayPort } from '../../ports/calendar-gateway.port.js'
 import type { RuntimeConfig } from '../../ports/config-reader.port.js'
 import { deleteEvent } from '../../use-cases/events/delete-event.js'
+import { parseArgs } from '../args.js'
+import { readEventRef } from './get.command.js'
 
-const getFlagValue = (args: string[], name: string): string | undefined => {
-  const index = args.indexOf(name)
-  if (index === -1) return undefined
-  return args[index + 1]?.startsWith('--') ? undefined : args[index + 1]
-}
-
-const getPositionalUrl = (args: string[]): string | undefined => args.slice(2).find((arg) => !arg.startsWith('--'))
+export const EVENTS_DELETE_FLAGS = { values: ['--url', '--uid', '--calendar'], positionals: 1 }
 
 export const runEventsDeleteCommand = async (gateway: CalendarGatewayPort, config: RuntimeConfig, args: string[]) => {
-  const url = getFlagValue(args, '--url') || getPositionalUrl(args)
-  if (!url) {
-    throw new CliError('missing_flags', 'events delete requires --url <event-url> or events delete <event-url>')
-  }
-
-  return deleteEvent(gateway, config, url)
+  const parsed = parseArgs(args, 2, EVENTS_DELETE_FLAGS)
+  const calendarName = parsed.values.get('--calendar') ?? config.calendarName
+  return deleteEvent(gateway, { ...config, calendarName }, readEventRef(parsed, 'events delete'))
 }

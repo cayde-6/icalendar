@@ -24,6 +24,7 @@ const calendar = { id: '1', displayName: 'Personal', url: 'https://example.com/p
 const gateway: CalendarGatewayPort = {
   async listCalendars() { return [calendar] },
   async listEvents() { return [] },
+  async getEvent() { return undefined },
   async createEvent() { return { ok: true, calendarName: 'Personal', url: 'created-url' } },
   async updateEvent(input) { return { ok: true, calendarName: 'Personal', url: input.update.url } },
   async deleteEvent(input) { return { ok: true, calendarName: 'Personal', url: input.url } },
@@ -41,11 +42,16 @@ test('events create throws on missing required flags', async () => {
   )
 })
 
-test('events update throws on missing required flags', async () => {
+test('events update throws when there is nothing to change', async () => {
   await assert.rejects(
-    () => runEventsUpdateCommand(gateway, config, ['events', 'update', '--url', 'u', '--summary', 'Demo']),
+    () => runEventsUpdateCommand(gateway, config, ['events', 'update', '--url', 'u']),
     (error: unknown) => error instanceof CliError && error.code === 'missing_flags',
   )
+})
+
+test('events update accepts a partial change', async () => {
+  const result = await runEventsUpdateCommand(gateway, config, ['events', 'update', '--url', 'u', '--summary', 'Demo'])
+  assert.equal(result.url, 'u')
 })
 
 test('events delete throws without url', async () => {

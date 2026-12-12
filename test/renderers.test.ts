@@ -45,8 +45,7 @@ test('renderEventsText omits range label when only selected calendar is present'
   assert.match(text, /^events list: 1 item\(s\)/)
   assert.match(text, /calendar: Personal$/m)
   assert.doesNotMatch(text, /range/)
-  assert.match(text, /start: -/)
-  assert.match(text, /end: -/)
+  assert.match(text, /when: -/)
   assert.match(text, /location: -/)
 })
 

@@ -23,11 +23,11 @@ export const buildTimeRange = (start?: string, end?: string): TimeRange | undefi
   const resolvedEndDate = endDate ?? addDays(startDate, 30)
 
   if (Number.isNaN(startDate.getTime()) || Number.isNaN(resolvedEndDate.getTime())) {
-    throw new CliError('invalid_time_range', 'Invalid CALDAV_RANGE_START/CALDAV_RANGE_END value')
+    throw new CliError('invalid_time_range', 'Invalid time range: --from/--to (or CALDAV_RANGE_START/CALDAV_RANGE_END) must be dates or date-times')
   }
 
   if (startDate >= resolvedEndDate) {
-    throw new CliError('invalid_time_range', 'CALDAV_RANGE_START must be earlier than CALDAV_RANGE_END')
+    throw new CliError('invalid_time_range', 'Time range start (--from / CALDAV_RANGE_START) must be earlier than its end (--to / CALDAV_RANGE_END)')
   }
 
   return {

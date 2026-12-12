@@ -9,6 +9,14 @@ export type ListEventsInput = {
   expandRecurring?: boolean
 }
 
+export type GetEventInput = {
+  calendar: Calendar
+  /** Look up by object URL… */
+  url?: string
+  /** …or by iCalendar UID. */
+  uid?: string
+}
+
 export type CreateEventInput = {
   calendar: Calendar
   draft: EventDraft
@@ -27,6 +35,8 @@ export type DeleteEventInput = {
 export interface CalendarGatewayPort {
   listCalendars(): Promise<Calendar[]>
   listEvents(input: ListEventsInput): Promise<CalendarEvent[]>
+  /** Returns the main VEVENT of the object, or undefined when nothing matches. */
+  getEvent(input: GetEventInput): Promise<CalendarEvent | undefined>
   createEvent(input: CreateEventInput): Promise<EventMutationResult>
   updateEvent(input: UpdateEventInput): Promise<EventMutationResult>
   deleteEvent(input: DeleteEventInput): Promise<EventMutationResult>

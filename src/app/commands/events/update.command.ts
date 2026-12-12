@@ -1,39 +1,43 @@
 import { CliError } from '../../../shared/errors/cli-error.js'
+import { hasEventChanges } from '../../../domain/events/event-draft.js'
 import type { CalendarGatewayPort } from '../../ports/calendar-gateway.port.js'
 import type { RuntimeConfig } from '../../ports/config-reader.port.js'
 import { updateEvent } from '../../use-cases/events/update-event.js'
+import { parseArgs, parseEmails } from '../args.js'
+import { readEventRef } from './get.command.js'
 
-const getFlagValue = (args: string[], name: string): string | undefined => {
-  const index = args.indexOf(name)
-  if (index === -1) return undefined
-  return args[index + 1]?.startsWith('--') ? undefined : args[index + 1]
-}
-
-const parseAttendees = (value?: string) => {
-  if (!value) return undefined
-  const attendees = value.split(',').map((entry) => entry.trim()).filter(Boolean)
-  return attendees.length ? attendees.map((email) => ({ email })) : undefined
-}
-
-const parseAttendeeEmails = (value?: string) => {
-  if (!value) return undefined
-  const attendees = value.split(',').map((entry) => entry.trim()).filter(Boolean)
-  return attendees.length ? attendees : undefined
+export const EVENTS_UPDATE_FLAGS = {
+  values: [
+    '--url', '--uid', '--calendar', '--summary', '--start', '--end', '--tz',
+    '--description', '--location', '--attendees', '--remove-attendees', '--repeat',
+  ],
+  positionals: 1,
 }
 
 export const runEventsUpdateCommand = async (gateway: CalendarGatewayPort, config: RuntimeConfig, args: string[]) => {
-  const url = getFlagValue(args, '--url')
-  const summary = getFlagValue(args, '--summary')
-  const start = getFlagValue(args, '--start')
-  const end = getFlagValue(args, '--end')
-  const description = getFlagValue(args, '--description')
-  const location = getFlagValue(args, '--location')
-  const attendees = parseAttendees(getFlagValue(args, '--attendees'))
-  const removeAttendees = parseAttendeeEmails(getFlagValue(args, '--remove-attendees'))
+  const parsed = parseArgs(args, 2, EVENTS_UPDATE_FLAGS)
+  const { values } = parsed
+  const ref = readEventRef(parsed, 'events update')
+  const repeat = values.get('--repeat')
 
-  if (!url || !summary || !start || !end) {
-    throw new CliError('missing_flags', 'events update requires --url, --summary, --start, and --end')
+  const update = {
+    ...ref,
+    summary: values.get('--summary'),
+    start: values.get('--start'),
+    end: values.get('--end'),
+    timeZone: values.get('--tz'),
+    description: values.get('--description'),
+    location: values.get('--location'),
+    attendees: parseEmails(values.get('--attendees'), '--attendees')?.map((email) => ({ email })),
+    removeAttendees: parseEmails(values.get('--remove-attendees'), '--remove-attendees'),
+    recurrence: repeat === undefined ? undefined : (['none', ''].includes(repeat.toLowerCase()) ? null : repeat),
   }
 
-  return updateEvent(gateway, config, { url, summary, start, end, description, location, attendees, removeAttendees })
+  if (!hasEventChanges(update)) {
+    throw new CliError('missing_flags', 'events update: nothing to change. Pass at least one of --summary, --start, --end, --description, --location, --attendees, --remove-attendees, --repeat')
+  }
+  if (update.summary === '') throw new CliError('invalid_flag', '--summary cannot be empty')
+
+  const calendarName = values.get('--calendar') ?? config.calendarName
+  return updateEvent(gateway, { ...config, calendarName }, update)
 }

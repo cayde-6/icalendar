@@ -21,6 +21,7 @@ test('events create delegates to gateway', async () => {
   const gateway: CalendarGatewayPort = {
     async listCalendars() { return [calendar] },
     async listEvents() { return [] },
+    async getEvent() { return undefined },
     async createEvent(input) { receivedSummary = input.draft.summary; return { ok: true, calendarName: input.calendar.displayName, url: 'created-url' } },
     async updateEvent() { throw new Error('unexpected') },
     async deleteEvent() { throw new Error('unexpected') },
@@ -38,6 +39,7 @@ test('events update delegates attendee additions and removals to gateway', async
   const gateway: CalendarGatewayPort = {
     async listCalendars() { return [calendar] },
     async listEvents() { return [] },
+    async getEvent() { return undefined },
     async createEvent() { throw new Error('unexpected') },
     async updateEvent(input) {
       receivedUrl = input.update.url
@@ -71,6 +73,7 @@ test('events delete accepts positional url after --json', async () => {
   const gateway: CalendarGatewayPort = {
     async listCalendars() { return [calendar] },
     async listEvents() { return [] },
+    async getEvent() { return undefined },
     async createEvent() { throw new Error('unexpected') },
     async updateEvent() { throw new Error('unexpected') },
     async deleteEvent(input) { receivedUrl = input.url; return { ok: true, calendarName: input.calendar.displayName, url: input.url } },
@@ -86,6 +89,7 @@ test('events delete delegates to gateway', async () => {
   const gateway: CalendarGatewayPort = {
     async listCalendars() { return [calendar] },
     async listEvents() { return [] },
+    async getEvent() { return undefined },
     async createEvent() { throw new Error('unexpected') },
     async updateEvent() { throw new Error('unexpected') },
     async deleteEvent(input) { receivedUrl = input.url; return { ok: true, calendarName: input.calendar.displayName, url: input.url } },

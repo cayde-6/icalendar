@@ -19,6 +19,9 @@ const gateway: CalendarGatewayPort = {
   async listEvents() {
     return [{ summary: 'Demo event', start: '20260501T000000Z', url: 'https://example.com/event' }]
   },
+  async getEvent() {
+    return { summary: 'Demo event', start: '20260501T000000Z', url: 'https://example.com/event', uid: 'uid-1' }
+  },
   async createEvent(input) {
     return { ok: true, calendarName: input.calendar.displayName, url: 'created-url' }
   },

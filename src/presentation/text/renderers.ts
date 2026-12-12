@@ -1,6 +1,40 @@
 import type { ListCalendarsResult } from '../../app/use-cases/calendars/list-calendars.js'
 import type { ListEventsResult } from '../../app/use-cases/events/list-events.js'
+import type { GetEventResult } from '../../app/use-cases/events/get-event.js'
+import type { CalendarEvent } from '../../domain/events/calendar-event.js'
 import type { EventMutationResult } from '../../domain/events/event-draft.js'
+import { DAY_MS, formatDateTime, shiftDateTime, type IcsDateTime } from '../../domain/ics/datetime.js'
+
+const toDateTime = (value: string, event: CalendarEvent): IcsDateTime => {
+  if (/^\d{8}$/.test(value)) return { kind: 'date', value }
+  if (value.endsWith('Z')) return { kind: 'utc', value }
+  if (event.timeZone) return { kind: 'zoned', value, tzid: event.timeZone }
+  return { kind: 'floating', value }
+}
+
+/** "2026-05-07 18:00 → 18:30 (Europe/Belgrade)" style summary of an event's time. */
+export const formatEventTime = (event: CalendarEvent): string => {
+  if (!event.start) return '-'
+  const start = toDateTime(event.start, event)
+
+  if (start.kind === 'date') {
+    if (!event.end) return `${formatDateTime(start)} (all day)`
+    const lastDay = shiftDateTime(toDateTime(event.end, event), -DAY_MS)
+    const last = formatDateTime(lastDay)
+    const first = formatDateTime(start)
+    return last === first || last < first ? `${first} (all day)` : `${first} → ${last} (all day)`
+  }
+
+  const startText = formatDateTime(start)
+  if (!event.end) return startText
+  const endText = formatDateTime(toDateTime(event.end, event))
+  // Collapse the date when the event ends on the same day.
+  if (endText.slice(0, 10) === startText.slice(0, 10)) {
+    const suffix = endText.slice(16)
+    return `${startText.slice(0, 16)} → ${endText.slice(11, 16)}${suffix}`
+  }
+  return `${startText} → ${endText}`
+}
 
 export const renderCalendarsText = (result: ListCalendarsResult): string => {
   if (result.calendars.length === 0) return 'calendars list: 0 item(s)'
@@ -28,12 +62,39 @@ export const renderEventsText = (result: ListEventsResult): string => {
 
   for (const event of result.events) {
     lines.push(`- summary: ${event.summary}`)
-    lines.push(`  start: ${event.start ?? '-'}`)
-    lines.push(`  end: ${event.end ?? '-'}`)
+    lines.push(`  when: ${formatEventTime(event)}`)
+    if (event.recurrence) lines.push(`  repeats: ${event.recurrence}`)
     lines.push(`  location: ${event.location ?? '-'}`)
     lines.push(`  url: ${event.url}`)
   }
 
+  return lines.join('\n')
+}
+
+export const renderEventDetailText = (result: GetEventResult): string => {
+  const { event } = result
+  const lines = [
+    `summary: ${event.summary}`,
+    `when: ${formatEventTime(event)}`,
+    `calendar: ${result.calendarName}`,
+  ]
+  if (event.recurrence) lines.push(`repeats: ${event.recurrence}`)
+  if (event.location) lines.push(`location: ${event.location}`)
+  if (event.status) lines.push(`status: ${event.status}`)
+  if (event.organizer) lines.push(`organizer: ${event.organizer}`)
+  if (event.attendees?.length) {
+    lines.push('attendees:')
+    for (const attendee of event.attendees) {
+      lines.push(`  - ${attendee.email}${attendee.status ? ` (${attendee.status.toLowerCase()})` : ''}`)
+    }
+  }
+  if (event.alarms?.length) lines.push(`reminders: ${event.alarms.join(', ')}`)
+  if (event.description) {
+    lines.push('description:')
+    lines.push(...event.description.split('\n').map((line) => `  ${line}`))
+  }
+  if (event.uid) lines.push(`uid: ${event.uid}`)
+  lines.push(`url: ${event.url}`)
   return lines.join('\n')
 }
 

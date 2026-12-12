@@ -1,7 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { buildEventIcs } from '../src/domain/events/ics.js'
+import { buildEventIcs as buildEventIcsRaw } from '../src/domain/events/ics.js'
+import { unfold } from './helpers.js'
+
+const buildEventIcs = (...args: Parameters<typeof buildEventIcsRaw>) => unfold(buildEventIcsRaw(...args))
 import { parseCalendarEvent } from '../src/infra/parsing/ics-parser.js'
 import { CliError } from '../src/shared/errors/cli-error.js'
 

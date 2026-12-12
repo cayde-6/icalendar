@@ -1,33 +1,52 @@
 import type { DAVCalendarObject } from 'tsdav'
 
-import type { CalendarGatewayPort, CreateEventInput, DeleteEventInput, ListEventsInput, UpdateEventInput } from '../../app/ports/calendar-gateway.port.js'
+import type {
+  CalendarGatewayPort, CreateEventInput, DeleteEventInput, GetEventInput, ListEventsInput, UpdateEventInput,
+} from '../../app/ports/calendar-gateway.port.js'
 import type { RuntimeConfig } from '../../app/ports/config-reader.port.js'
 import type { Calendar } from '../../domain/calendars/calendar.js'
 import type { CalendarEvent } from '../../domain/events/calendar-event.js'
 import type { EventMutationResult } from '../../domain/events/event-draft.js'
-import { parseCalendarEvent } from '../parsing/ics-parser.js'
+import { parseCalendarEvent, parseCalendarEvents } from '../parsing/ics-parser.js'
 import { calendarDisplayName, toCalendar } from './calendar-mapper.js'
-import { createCaldavClient } from './client.js'
+import { createCaldavClient, type CaldavClient } from './client.js'
 import { EventObjectService } from './event-object.service.js'
 
-export class TsdavCalendarGateway implements CalendarGatewayPort {
-  private readonly clientPromise
+const hasEvent = (object: DAVCalendarObject) => typeof object.data === 'string' && /BEGIN:VEVENT/i.test(object.data)
 
-  constructor(private readonly config: RuntimeConfig) {
-    this.clientPromise = createCaldavClient(config)
+export class TsdavCalendarGateway implements CalendarGatewayPort {
+  private clientPromise?: Promise<CaldavClient>
+
+  constructor(private readonly config: RuntimeConfig) {}
+
+  // Connect lazily so constructing the gateway never triggers network access.
+  private client(): Promise<CaldavClient> {
+    this.clientPromise ??= createCaldavClient(this.config)
+    return this.clientPromise
+  }
+
+  private async service(): Promise<EventObjectService> {
+    return new EventObjectService(await this.client(), {
+      organizerEmail: this.config.username,
+      organizerCommonName: this.config.organizerName,
+    })
+  }
+
+  private async davCalendar(calendar: Calendar) {
+    const client = await this.client()
+    const calendars = await client.fetchCalendars()
+    return calendars.find((entry) => entry.url === calendar.url)
   }
 
   async listCalendars(): Promise<Calendar[]> {
-    const client = await this.clientPromise
+    const client = await this.client()
     const calendars = await client.fetchCalendars()
     return calendars.map(toCalendar)
   }
 
   async listEvents(input: ListEventsInput): Promise<CalendarEvent[]> {
-    const client = await this.clientPromise
-    const calendars = await client.fetchCalendars()
-    const calendar = calendars.find((entry) => entry.url === input.calendar.url)
-
+    const client = await this.client()
+    const calendar = await this.davCalendar(input.calendar)
     if (!calendar) return []
 
     const objects = await client.fetchCalendarObjects({
@@ -36,39 +55,40 @@ export class TsdavCalendarGateway implements CalendarGatewayPort {
       expand: input.expandRecurring,
     })
 
-    return objects.map((object: DAVCalendarObject) => parseCalendarEvent(object.data, object.url))
+    return objects.filter(hasEvent).flatMap((object: DAVCalendarObject) => (
+      input.expandRecurring ? parseCalendarEvents(object.data, object.url) : [parseCalendarEvent(object.data, object.url)]
+    ))
+  }
+
+  async getEvent(input: GetEventInput): Promise<CalendarEvent | undefined> {
+    if (input.url) {
+      const object = await (await this.service()).fetch(input.calendar, input.url)
+      return object ? parseCalendarEvent(object.data, object.url || input.url) : undefined
+    }
+
+    const client = await this.client()
+    const calendar = await this.davCalendar(input.calendar)
+    if (!calendar || !input.uid) return undefined
+    const objects = await client.fetchCalendarObjects({ calendar })
+    for (const object of objects.filter(hasEvent)) {
+      const event = parseCalendarEvent(object.data, object.url)
+      if (event.uid === input.uid) return event
+    }
+    return undefined
   }
 
   async createEvent(input: CreateEventInput): Promise<EventMutationResult> {
-    const client = await this.clientPromise
-    const service = new EventObjectService(client, {
-      organizerEmail: this.config.username,
-      organizerCommonName: this.config.organizerName,
-    })
-
-    const url = await service.create(input.calendar, input.draft)
+    const url = await (await this.service()).create(input.calendar, input.draft)
     return { ok: true, calendarName: calendarDisplayName(input.calendar), url }
   }
 
   async updateEvent(input: UpdateEventInput): Promise<EventMutationResult> {
-    const client = await this.clientPromise
-    const service = new EventObjectService(client, {
-      organizerEmail: this.config.username,
-      organizerCommonName: this.config.organizerName,
-    })
-
-    await service.update(input.calendar, input.update)
+    await (await this.service()).update(input.calendar, input.update)
     return { ok: true, calendarName: calendarDisplayName(input.calendar), url: input.update.url }
   }
 
   async deleteEvent(input: DeleteEventInput): Promise<EventMutationResult> {
-    const client = await this.clientPromise
-    const service = new EventObjectService(client, {
-      organizerEmail: this.config.username,
-      organizerCommonName: this.config.organizerName,
-    })
-
-    await service.delete(input.url)
+    await (await this.service()).delete(input.url)
     return { ok: true, calendarName: calendarDisplayName(input.calendar), url: input.url }
   }
 }
