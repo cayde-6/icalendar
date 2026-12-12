@@ -6,6 +6,51 @@ The format is inspired by Keep a Changelog, with lightweight SemVer rules docume
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-12
+
+First stable release. The ICS layer is now RFC 5545 compliant, events support
+time zones, all-day dates, recurrence and reminders, and the CLI is tested end
+to end against a real CalDAV server.
+
+### Added
+- `events get` shows one event by URL or `--uid`, with attendees, reminders and description.
+- `--uid` for `events update` and `events delete`; `--calendar` for every event command.
+- `events list --from/--to` (dates or date-times) and `--expand`, overriding the env defaults; events are sorted by start.
+- All-day events: `--start 2026-05-07 [--end 2026-05-09]` (inclusive last day).
+- Time zones: `--tz Europe/Belgrade` writes `DTSTART;TZID=…` with a generated `VTIMEZONE`.
+- Recurrence: `--repeat daily|weekly|weekdays|monthly|yearly|<RRULE>`; `events update --repeat none` removes it.
+- Reminders: `--alarm 15m,1d` adds `VALARM` blocks on create.
+- Parsed events expose `uid`, `allDay`, `timeZone`, `recurrence`, `recurrenceId`, `status`, `organizer`, `attendees` and `alarms`.
+- Per-command help: `icalendar events create --help`.
+- Library exports `parseCalendarEvent`, `parseCalendarEvents`, `patchExistingEventIcs`, `RunCliOptions`, `GetEventInput`, `CalendarEventAttendee`; `runCli(args, { config, gateway })` accepts injected dependencies.
+- CalDAV integration test suite (`npm run test:integration`) that runs in CI against Radicale.
+
+### Changed
+- **Breaking:** Node.js 22 or newer is required (Node 20 is end of life).
+- **Breaking:** `events update` changes only the fields you pass; `--summary`, `--start` and `--end` are no longer required. Moving only the start keeps the duration. `--description ""` / `--location ""` remove those fields.
+- **Breaking:** updating a URL that does not exist fails with `event_not_found` instead of creating a new event.
+- **Breaking:** `timeRange` in JSON output and the `TimeRange` type use ISO 8601 UTC (`2026-05-01T00:00:00Z`).
+- **Breaking:** text output of `events list` shows a readable `when:` line instead of raw `start:`/`end:` values. JSON keys are unchanged.
+- `--end` is optional on create: one hour for timed events, the same day for all-day events.
+- Unknown commands and flags now fail with `unknown_command` / `unknown_flag` (exit code 1) instead of being ignored.
+- Missing or invalid configuration produces an `invalid_config` error that lists the affected variables, without printing their values.
+- Connection failures name the host and cause, with a hint about app-specific passwords on authentication errors.
+- Generated ICS folds long lines, quotes `CN` parameters, escapes CR/LF, and adds `CALSCALE:GREGORIAN`.
+- Dependencies: tsdav 2.5.2, dotenv 18, tsup 9; `cac` was dropped in favour of built-in help.
+
+### Fixed
+- Text values were returned still escaped (`Hi\, there`); they are now unescaped.
+- `DTSTART;TZID=…` lost its time zone when parsed.
+- An event without a description showed its reminder's `DESCRIPTION` ("Reminder"); nested `VALARM` properties are now ignored when reading and never changed when updating.
+- Updating an event whose `DTSTART` carried parameters (`TZID`, `VALUE=DATE`) added a duplicate `DTSTART` instead of replacing it.
+- `CALDAV_RANGE_START`/`CALDAV_RANGE_END` were sent to the server in a format tsdav rejects, so time-range listing never worked.
+- CalDAV write failures (403, 404, 412, 5xx) were reported as success.
+- Importing the package as a library ran the CLI against `process.argv`.
+- With `--expand`, only the first occurrence of each recurring event was returned.
+
+### Security
+- Patched `glob`, `minimatch` and `cross-spawn` in the development toolchain; `npm audit` is clean.
+
 ## [0.3.0] - 2026-11-02
 
 ### Fixed

@@ -14,6 +14,8 @@ export type ListEventsResult = {
   timeRange?: TimeRange
 }
 
+const sortKey = (event: CalendarEvent) => (event.start ?? '').replace(/^(\d{8})$/, '$1T000000')
+
 export const listEvents = async (gateway: CalendarGatewayPort, config: RuntimeConfig): Promise<ListEventsResult> => {
   const calendars = await gateway.listCalendars()
   const selectedCalendar = await resolveCalendar(calendars, config.calendarName)
@@ -23,6 +25,7 @@ export const listEvents = async (gateway: CalendarGatewayPort, config: RuntimeCo
     timeRange,
     expandRecurring: config.expandRecurring,
   })
+  const sorted = [...events].sort((a, b) => sortKey(a).localeCompare(sortKey(b)))
 
-  return { ok: true, calendars, selectedCalendar, events, count: events.length, timeRange }
+  return { ok: true, calendars, selectedCalendar, events: sorted, count: sorted.length, timeRange }
 }

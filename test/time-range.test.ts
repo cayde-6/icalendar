@@ -6,8 +6,8 @@ import { addDays, buildTimeRange, toCalDavTime } from '../src/domain/shared/time
 test('buildTimeRange creates bounded range from start only', () => {
   const range = buildTimeRange('2026-05-01T00:00:00+00:00')
   assert.ok(range)
-  assert.match(range!.start, /^20260501T000000Z$/)
-  assert.match(range!.end, /^20260531T000000Z$/)
+  assert.match(range!.start, /^2026-05-01T00:00:00Z$/)
+  assert.match(range!.end, /^2026-05-31T00:00:00Z$/)
 })
 
 test('toCalDavTime formats dates in UTC calendar form', () => {
@@ -23,6 +23,6 @@ test('addDays returns a shifted UTC date', () => {
 test('buildTimeRange creates bounded range from end only', () => {
   const range = buildTimeRange(undefined, '2026-05-31T00:00:00+00:00')
   assert.ok(range)
-  assert.match(range!.start, /^\d{8}T\d{6}Z$/)
-  assert.equal(range!.end, '20260531T000000Z')
+  assert.match(range!.start, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/)
+  assert.equal(range!.end, '2026-05-31T00:00:00Z')
 })

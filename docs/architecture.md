@@ -11,13 +11,15 @@ The goal is simple: keep CalDAV/ICS plumbing at the edges, keep use-cases readab
 ## Current layer map
 
 ### Entrypoint
-- `src/cli.ts`
-- `src/index.ts`
+- `src/cli.ts` — the `icalendar` binary; only calls `runCli()`
+- `src/cli-app.ts` — `runCli()`, help/version, dependency wiring
+- `src/index.ts` — library exports; importing it has no side effects
 
 Responsibilities:
 - bootstrap the process
 - wire runtime dependencies
 - allow `--help` / `--version` without requiring credentials
+- reject unknown commands before reading configuration
 
 ### App layer
 - `src/app/commands/*`
@@ -25,18 +27,20 @@ Responsibilities:
 - `src/app/ports/*`
 
 Responsibilities:
-- parse CLI input into DTOs
+- parse CLI input into DTOs (`app/commands/args.ts` validates flags per command)
 - orchestrate calendar/event flows
 - depend on ports, not SDKs
 
 ### Domain layer
 - `src/domain/calendars/*`
 - `src/domain/events/*`
+- `src/domain/ics/*`
 - `src/domain/shared/*`
 
 Responsibilities:
 - calendar selection rules
-- event draft/update models
+- event draft/update models and start/end resolution
+- RFC 5545 primitives (`domain/ics`): escaping, folding, content-line parsing, date/time values, `VTIMEZONE`, `RRULE` and alarm parsing
 - ICS generation rules
 - time-range defaults and validation
 
@@ -73,7 +77,8 @@ The original single CalDAV gateway file was split into smaller responsibilities:
 
 - `infra/caldav/client.ts` — runtime-safe `tsdav` client construction
 - `infra/caldav/calendar-mapper.ts` — `DAVCalendar -> Calendar`
-- `infra/caldav/event-object.service.ts` — create/update/delete calendar objects
+- `infra/caldav/event-object.service.ts` — create/fetch/update/delete calendar objects, CalDAV error mapping
+- `infra/caldav/event-patch.ts` — component-aware in-place patching of an existing calendar object
 - `infra/caldav/tsdav-calendar.gateway.ts` — thin orchestration wrapper implementing `CalendarGatewayPort`
 
 This keeps the `tsdav` edge easier to test and reason about.
@@ -98,6 +103,7 @@ Supported commands:
 
 - `calendars list`
 - `events list`
+- `events get`
 - `events create`
 - `events update`
 - `events delete`
@@ -120,17 +126,17 @@ Optional:
 
 ## Testing strategy
 
-The current test suite covers:
+The unit suite covers:
 
 - calendar selection
 - time range rules
-- command parsing
+- command and flag parsing
 - runtime output + error output
 - env parsing
-- ICS generation and parsing
-- event write DTO mapping
+- RFC 5545 primitives, ICS generation, parsing and patching
+- event write DTO mapping and CalDAV error mapping
 
-For live validation, the repo was also smoke-tested against a real iCloud CalDAV account.
+`test/integration/*.it.ts` runs the CLI end to end against a real CalDAV server (Radicale in CI). For live validation, the repo was also smoke-tested against a real iCloud CalDAV account.
 
 ## Definition of done for new features
 

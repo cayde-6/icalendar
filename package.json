@@ -1,6 +1,6 @@
 {
   "name": "@cayde-6/icalendar",
-  "version": "0.3.0",
+  "version": "1.0.0",
   "description": "TypeScript CLI for CalDAV calendars, iCalendar events, and automation workflows",
   "type": "module",
   "private": false,
@@ -21,18 +21,19 @@
     "LICENSE"
   ],
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "scripts": {
     "test": "bash -lc 'node --import tsx --test $(find test -name \"*.test.ts\" -print)'",
     "test:coverage": "bash -lc 'c8 --reporter=text --reporter=lcov node --import tsx --test $(find test -name \"*.test.ts\" -print)'",
     "build": "tsup src/cli.ts src/index.ts --format esm --dts --clean",
     "dev": "tsx src/cli.ts",
-    "check": "tsc --noEmit -p tsconfig.json",
+    "check": "tsc --noEmit -p tsconfig.json && tsc -p tsconfig.test.json",
     "verify": "npm run check && npm run build && npm run test:coverage",
     "start": "node dist/cli.js",
     "prepack": "npm run build",
-    "prepublishOnly": "npm run verify"
+    "prepublishOnly": "npm run verify",
+    "test:integration": "node --import tsx --test test/integration/*.it.ts"
   },
   "repository": {
     "type": "git",
@@ -57,15 +58,14 @@
   },
   "homepage": "https://github.com/cayde-6/icalendar#readme",
   "dependencies": {
-    "cac": "^6.7.14",
-    "dotenv": "^17.4.2",
-    "tsdav": "^2.2.0",
+    "dotenv": "^18.0.10",
+    "tsdav": "^2.5.2",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/node": "^20.19.43",
+    "@types/node": "^22.20.8",
     "c8": "^12.0.0",
-    "tsup": "^8.5.1",
+    "tsup": "^9.0.0",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3"
   },
@@ -75,11 +75,9 @@
   },
   "overrides": {
     "test-exclude": {
-      "glob": "^14.0.3",
-      "minimatch": "^11.0.4"
+      "glob": "^15.0.3",
+      "minimatch": "^11.0.12"
     },
-    "tsup": {
-      "esbuild": "^0.28.2"
-    }
+    "cross-spawn": "^7.0.7"
   }
 }

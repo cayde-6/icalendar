@@ -3,7 +3,10 @@ import assert from 'node:assert/strict'
 
 import type { DAVCalendarObject } from 'tsdav'
 
-import { EventObjectService, patchExistingEventIcs, type CalendarObjectClient } from '../src/infra/caldav/event-object.service.js'
+import { EventObjectService, patchExistingEventIcs as patchExistingEventIcsRaw, type CalendarObjectClient } from '../src/infra/caldav/event-object.service.js'
+import { unfold } from './helpers.js'
+
+const patchExistingEventIcs = (...args: Parameters<typeof patchExistingEventIcsRaw>) => unfold(patchExistingEventIcsRaw(...args))
 
 const existingIcs = [
   'BEGIN:VCALENDAR',
@@ -264,26 +267,22 @@ test('EventObjectService.create handles calendar URLs without trailing slash', a
   assert.equal(url, `https://caldav.example.com/cal/${createdFilename}`)
 })
 
-test('EventObjectService.update falls back to building ICS when existing object is unavailable', async () => {
-  let updatedObject: DAVCalendarObject | undefined
+test('EventObjectService.update fails with event_not_found when the object does not exist', async () => {
   const client: CalendarObjectClient = {
     async createCalendarObject() { throw new Error('unexpected') },
-    async fetchCalendarObjects() { return [] },
-    async updateCalendarObject(params) { updatedObject = params.calendarObject },
+    async fetchCalendarObjects() { return [{ url: 'https://caldav.example.com/cal/event.ics' } as DAVCalendarObject] },
+    async updateCalendarObject() { throw new Error('unexpected') },
     async deleteCalendarObject() { throw new Error('unexpected') },
   }
 
-  const service = new EventObjectService(client, { organizerEmail: 'organizer@example.test', organizerCommonName: 'Bender' })
-  await service.update({ id: 'cal', displayName: 'Calendar', url: 'https://caldav.example.com/cal/' }, {
-    url: 'https://caldav.example.com/cal/event.ics',
-    summary: 'Fallback',
-    start: '2026-06-26T20:30:00+02:00',
-    end: '2026-06-26T21:30:00+02:00',
-  })
-
-  assert.equal(updatedObject?.url, 'https://caldav.example.com/cal/event.ics')
-  assert.match(String(updatedObject?.data), /SUMMARY:Fallback/)
-  assert.match(String(updatedObject?.data), /ORGANIZER;CN=Bender:mailto:organizer@example\.test/)
+  const service = new EventObjectService(client, { organizerEmail: 'organizer@example.test' })
+  await assert.rejects(
+    service.update({ id: 'cal', displayName: 'Calendar', url: 'https://caldav.example.com/cal/' }, {
+      url: 'https://caldav.example.com/cal/event.ics',
+      summary: 'Missing',
+    }),
+    (error: Error & { code?: string }) => error.code === 'event_not_found',
+  )
 })
 
 test('EventObjectService.delete delegates to CalDAV client', async () => {
@@ -330,7 +329,29 @@ test('EventObjectService.update fetches existing object and preserves metadata o
   assert.equal(updatedObject?.url, 'https://caldav.example.com/cal/event.ics')
   assert.equal(updatedObject?.etag, undefined)
   assert.deepEqual(updatedHeaders, undefined)
-  assert.match(String(updatedObject?.data), /UID:stable-uid/)
-  assert.match(String(updatedObject?.data), /TRIGGER:-PT1H/)
-  assert.match(String(updatedObject?.data), /secondary\.attendee@example\.test/)
+  assert.match(unfold(String(updatedObject?.data)), /UID:stable-uid/)
+  assert.match(unfold(String(updatedObject?.data)), /TRIGGER:-PT1H/)
+  assert.match(unfold(String(updatedObject?.data)), /secondary\.attendee@example\.test/)
+})
+
+test('EventObjectService surfaces failed CalDAV responses as CliErrors', async () => {
+  const respond = (status: number) => ({ ok: status < 300, status, statusText: 'Status' })
+  let status = 403
+  const client: CalendarObjectClient = {
+    async createCalendarObject() { return respond(status) },
+    async fetchCalendarObjects() { return [{ url: 'https://caldav.example.com/cal/event.ics', data: existingIcs } as DAVCalendarObject] },
+    async updateCalendarObject() { return respond(status) },
+    async deleteCalendarObject() { return respond(status) },
+  }
+  const service = new EventObjectService(client, { organizerEmail: 'organizer@example.test' })
+  const calendar = { id: 'cal', displayName: 'Calendar', url: 'https://caldav.example.com/cal/' }
+  const hasCode = (expected: string) => (error: Error & { code?: string }) => error.code === expected
+
+  await assert.rejects(service.create(calendar, { summary: 'S', start: '2026-12-12' }), hasCode('caldav_error'))
+  status = 412
+  await assert.rejects(service.update(calendar, { url: 'https://caldav.example.com/cal/event.ics', summary: 'S' }), hasCode('conflict'))
+  status = 404
+  await assert.rejects(service.delete('https://caldav.example.com/cal/event.ics'), hasCode('event_not_found'))
+  status = 204
+  await service.delete('https://caldav.example.com/cal/event.ics')
 })
