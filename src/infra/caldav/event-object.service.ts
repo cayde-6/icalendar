@@ -55,11 +55,18 @@ export class EventObjectService {
   }
 
   async fetch(calendar: Calendar, url: string): Promise<DAVCalendarObject | undefined> {
-    const objects = await this.client.fetchCalendarObjects({
-      calendar: { url: calendar.url } as DAVCalendar,
-      objectUrls: [url],
-      useMultiGet: true,
-    })
+    let objects: DAVCalendarObject[]
+    try {
+      objects = await this.client.fetchCalendarObjects({
+        calendar: { url: calendar.url } as DAVCalendar,
+        objectUrls: [url],
+        useMultiGet: true,
+      })
+    } catch (error) {
+      // Some servers answer a multiget for an unknown object with 404.
+      if (/\b404\b/.test(String((error as Error)?.message))) return undefined
+      throw error
+    }
     return objects.find((object) => typeof object?.data === 'string' && object.data.includes('BEGIN:'))
   }
 

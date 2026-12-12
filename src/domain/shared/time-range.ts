@@ -1,9 +1,12 @@
 import { CliError } from '../../shared/errors/cli-error.js'
 
+/** Query window in ISO 8601 UTC, e.g. `2026-05-01T00:00:00Z` (the format tsdav expects). */
 export type TimeRange = {
   start: string
   end: string
 }
+
+export const toIsoUtc = (date: Date): string => date.toISOString().replace(/\.\d{3}Z$/, 'Z')
 
 export const toCalDavTime = (date: Date): string => {
   return date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z')
@@ -31,7 +34,7 @@ export const buildTimeRange = (start?: string, end?: string): TimeRange | undefi
   }
 
   return {
-    start: toCalDavTime(startDate),
-    end: toCalDavTime(resolvedEndDate),
+    start: toIsoUtc(startDate),
+    end: toIsoUtc(resolvedEndDate),
   }
 }

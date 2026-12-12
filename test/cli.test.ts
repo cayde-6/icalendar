@@ -103,7 +103,7 @@ test('events list takes --calendar, --from, --to and --expand and sorts by start
   const result = JSON.parse(stdout)
   assert.equal(calls.list?.calendar.displayName, 'Work')
   assert.equal(calls.list?.expandRecurring, true)
-  assert.deepEqual(calls.list?.timeRange, { start: '20261201T000000Z', end: '20261231T000000Z' })
+  assert.deepEqual(calls.list?.timeRange, { start: '2026-12-01T00:00:00Z', end: '2026-12-31T00:00:00Z' })
   assert.deepEqual(result.events.map((event: { summary: string }) => event.summary), ['Earlier', 'Later'])
 })
 

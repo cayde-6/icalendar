@@ -32,7 +32,8 @@
     "verify": "npm run check && npm run build && npm run test:coverage",
     "start": "node dist/cli.js",
     "prepack": "npm run build",
-    "prepublishOnly": "npm run verify"
+    "prepublishOnly": "npm run verify",
+    "test:integration": "node --import tsx --test test/integration/*.it.ts"
   },
   "repository": {
     "type": "git",

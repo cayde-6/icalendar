@@ -44,6 +44,53 @@ jobs:
           files: ./coverage/lcov.info
           fail_ci_if_error: false
 
+  integration:
+    # End-to-end create/get/list/update/delete against a real CalDAV server.
+    needs: verify
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      - name: Start Radicale
+        run: |
+          python -m pip install --quiet 'radicale>=3.5,<4'
+          mkdir -p "$RUNNER_TEMP/radicale"
+          nohup python -m radicale \
+            --storage-filesystem-folder="$RUNNER_TEMP/radicale" \
+            --auth-type=none \
+            --server-hosts=127.0.0.1:5232 > "$RUNNER_TEMP/radicale.log" 2>&1 &
+          for i in $(seq 1 30); do
+            curl -fs -o /dev/null http://127.0.0.1:5232/.web/ && exit 0
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/radicale.log"
+          exit 1
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Integration tests
+        env:
+          ICALENDAR_IT_SERVER_URL: http://127.0.0.1:5232/
+        run: npm run test:integration
+
+      - name: Radicale log
+        if: failure()
+        run: cat "$RUNNER_TEMP/radicale.log"
+
   smoke:
     needs: verify
     runs-on: ${{ matrix.os }}
