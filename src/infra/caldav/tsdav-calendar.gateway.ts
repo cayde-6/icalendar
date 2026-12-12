@@ -17,11 +17,18 @@ const hasEvent = (object: DAVCalendarObject) => typeof object.data === 'string' 
 export class TsdavCalendarGateway implements CalendarGatewayPort {
   private clientPromise?: Promise<CaldavClient>
 
-  constructor(private readonly config: RuntimeConfig) {}
+  /**
+   * @param clientFactory builds the tsdav client; override it to test or to
+   *   customise the connection.
+   */
+  constructor(
+    private readonly config: RuntimeConfig,
+    private readonly clientFactory: (config: RuntimeConfig) => Promise<CaldavClient> = createCaldavClient,
+  ) {}
 
   // Connect lazily so constructing the gateway never triggers network access.
   private client(): Promise<CaldavClient> {
-    this.clientPromise ??= createCaldavClient(this.config)
+    this.clientPromise ??= this.clientFactory(this.config)
     return this.clientPromise
   }
 
