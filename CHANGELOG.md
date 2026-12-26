@@ -6,6 +6,15 @@ The format is inspired by Keep a Changelog, with lightweight SemVer rules docume
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-26
+
+### Changed
+- Update the locked versions of `tsdav` to 2.5.3 and `tsx` to 4.23.16.
+- Run CI on pushes to `develop` and target Dependabot updates there.
+
+### Security
+- Update the transitive development dependency `semver` to 7.8.6 to address the audit finding in range parsing.
+
 ## [1.0.0] - 2026-12-12
 
 First stable release. The ICS layer is now RFC 5545 compliant, events support
